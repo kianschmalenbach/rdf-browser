@@ -69,7 +69,7 @@ class URI extends Resource {
             return;
         for (const prefix of prefixes) {
             if (this.value.length > prefix.value.value.length && this.value.includes(prefix.value.value) &&
-                this.value.substr(prefix.value.value.length, this.value.length).match(/^[a-zA-Z0-9]+$/)) {
+                this.value.substr(prefix.value.value.length, this.value.length).match(/^[a-zA-Z0-9_][a-zA-Z0-9_\-.]*[a-zA-Z0-9_\-]$|^[a-zA-Z0-9_]$/)) {
                 this.prefix = prefix;
                 prefix.used = true;
                 return;
@@ -81,10 +81,21 @@ class URI extends Resource {
         const html = document.createElement("span");
         const link = document.createElement("a");
         let uriValue = this.value;
-        if ((this.value.replace("https", "http").split("#"))[0] ===
-            (baseURL.replace("https", "http").split("#")[0]))
-            uriValue = this.value.substring(this.value.split("#")[0].length);
-        link.setAttribute("href", encodeURI(uriValue));
+        if (baseURL !== "") {
+            try {
+                const thisNorm = new URL(this.value).href;
+                const baseNorm = new URL(baseURL).href;
+                if (thisNorm === baseNorm)
+                    uriValue = "";
+                else if (new URL(this.value.split("#")[0]).href === new URL(baseURL.split("#")[0]).href)
+                    uriValue = this.value.substring(this.value.split("#")[0].length);
+            } catch(e) {
+                if ((this.value.replace("https", "http").split("#"))[0] ===
+                    (baseURL.replace("https", "http").split("#")[0]))
+                    uriValue = this.value.substring(this.value.split("#")[0].length);
+            }
+        }
+        link.setAttribute("href", uriValue);
         if (!forPrefix && this.prefix !== null) {
             html.setAttribute("class", "postfix");
             const prefixElement = document.createElement("span");
@@ -101,13 +112,13 @@ class URI extends Resource {
         } else {
             html.setAttribute("class", "uri");
             link.appendChild(document.createTextNode("<"));
-            link.appendChild(document.createTextNode(this.value));
+            link.appendChild(document.createTextNode(uriValue));
             link.appendChild(document.createTextNode(">"));
             html.appendChild(link);
             if (forPrefix)
                 return html;
             if (this.html === null)
-                this.representationLength = this.value.length + 2;
+                this.representationLength = uriValue.length + 2;
         }
         if (this.html === null)
             this.html = html;
