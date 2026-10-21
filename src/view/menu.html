@@ -40,6 +40,10 @@
 <body>
 <div class="title">Quick Actions</div>
 <div class="menu">
+    <div class="option" id="siteToggleOption" hidden="hidden">
+        <div id="siteHost" style="font-size: small; word-break: break-all; margin-bottom: 4px;"></div>
+        <button id="siteToggle"></button>
+    </div>
     <div class="option"><label>
         <input id="header" type="checkbox">
         Modify HTTP accept header
@@ -48,17 +52,16 @@
         <input id="response" type="checkbox">
         Parse RDF documents as HTML
     </label></div>
-    <div class="option"><label>
-        <input id="crawler" type="checkbox">
-        Turn on crawler in developer mode
-    </label></div>
-    <div class="option"><label>
-        <input id="pageAction" type="checkbox">
-        Show page actions button
-    </label></div>
     <div class="option">
-        <button id="switch">Switch to</button>
         <button id="settings">Go to settings</button>
+    </div>
+    <div class="option">
+        <span id="solidStatus"></span>
+        <button id="solidLogout" hidden>Log out of Solid</button>
+    </div>
+    <div class="option" id="browserSessionOption" hidden="hidden">
+        <div id="browserSessionStatus" style="font-size: small; word-break: break-all; margin-bottom: 4px;"></div>
+        <button id="clearBrowserSession">Clear browser session</button>
     </div>
 </div>
 <script src="../controller/menu.js"></script>

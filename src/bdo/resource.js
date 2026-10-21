@@ -1,3 +1,5 @@
+const LOCAL_NAME_PATTERN = /^[a-zA-Z0-9_][a-zA-Z0-9_\-.]*[a-zA-Z0-9_\-]$|^[a-zA-Z0-9_]$/;
+
 const datatypes = {
     string: "http://www.w3.org/2001/XMLSchema#string",
     integer: "http://www.w3.org/2001/XMLSchema#integer",
@@ -69,7 +71,7 @@ class URI extends Resource {
             return;
         for (const prefix of prefixes) {
             if (this.value.length > prefix.value.value.length && this.value.includes(prefix.value.value) &&
-                this.value.substr(prefix.value.value.length, this.value.length).match(/^[a-zA-Z0-9]+$/)) {
+                this.value.substr(prefix.value.value.length, this.value.length).match(LOCAL_NAME_PATTERN)) {
                 this.prefix = prefix;
                 prefix.used = true;
                 return;
@@ -81,10 +83,30 @@ class URI extends Resource {
         const html = document.createElement("span");
         const link = document.createElement("a");
         let uriValue = this.value;
-        if ((this.value.replace("https", "http").split("#"))[0] ===
-            (baseURL.replace("https", "http").split("#")[0]))
-            uriValue = this.value.substring(this.value.split("#")[0].length);
-        link.setAttribute("href", encodeURI(uriValue));
+        if (baseURL !== "") {
+            try {
+                const thisNorm = new URL(this.value).href;
+                const baseNorm = new URL(baseURL).href;
+                if (thisNorm === baseNorm)
+                    uriValue = "";
+                else if (new URL(this.value.split("#")[0]).href === new URL(baseURL.split("#")[0]).href)
+                    uriValue = this.value.substring(this.value.split("#")[0].length);
+                else {
+                    // Show same-origin references relative to the base — a
+                    // descendant as <child/>, a sibling as <../sibling/>, the
+                    // parent as <../> — matching how containers serialise their
+                    // members. Different-origin references stay absolute.
+                    const rel = relativeReference(this.value, baseURL);
+                    if (rel !== null)
+                        uriValue = rel;
+                }
+            } catch(e) {
+                if ((this.value.replace("https", "http").split("#"))[0] ===
+                    (baseURL.replace("https", "http").split("#")[0]))
+                    uriValue = this.value.substring(this.value.split("#")[0].length);
+            }
+        }
+        link.setAttribute("href", uriValue);
         if (!forPrefix && this.prefix !== null) {
             html.setAttribute("class", "postfix");
             const prefixElement = document.createElement("span");
@@ -101,13 +123,13 @@ class URI extends Resource {
         } else {
             html.setAttribute("class", "uri");
             link.appendChild(document.createTextNode("<"));
-            link.appendChild(document.createTextNode(this.value));
+            link.appendChild(document.createTextNode(uriValue));
             link.appendChild(document.createTextNode(">"));
             html.appendChild(link);
             if (forPrefix)
                 return html;
             if (this.html === null)
-                this.representationLength = this.value.length + 2;
+                this.representationLength = uriValue.length + 2;
         }
         if (this.html === null)
             this.html = html;
@@ -200,6 +222,45 @@ class Literal extends Resource {
     }
 }
 
+/**
+ * Compute an RFC 3986 relative reference for `targetHref` against `baseHref`
+ * (e.g. "child/", "../sibling/", "../"), so resolving it against the base yields
+ * the target. Returns null when they are not the same origin (keep it absolute).
+ */
+function relativeReference(targetHref, baseHref) {
+    let t, b;
+    try {
+        t = new URL(targetHref);
+        b = new URL(baseHref);
+    } catch (e) {
+        return null;
+    }
+    if (t.protocol !== b.protocol || t.host !== b.host)
+        return null;
+    const tParts = t.pathname.split("/");
+    const bParts = b.pathname.split("/");
+    // Relative refs resolve against the base's directory, i.e. everything up to
+    // its last "/": drop the base's final segment (a file name, or the empty
+    // string after a trailing slash).
+    bParts.pop();
+    let i = 0;
+    while (i < bParts.length && i < tParts.length && bParts[i] === tParts[i])
+        i++;
+    const up = bParts.length - i;
+    const down = tParts.slice(i);
+    let rel = "../".repeat(up) + down.join("/");
+    if (rel === "")
+        rel = "./"; // target is the base directory itself
+    else if (up === 0 && /^[^/]*:/.test(rel))
+        rel = "./" + rel; // first segment with ':' would be read as a scheme
+    // t.hash normalizes a bare trailing "#" (empty fragment) to "", losing it —
+    // but t.href keeps it, and stems synthesized for hash-fragment IRIs rely on
+    // that trailing "#" being present. Recover it from href instead of t.hash.
+    const hashIndex = t.href.indexOf("#");
+    const hash = hashIndex >= 0 ? t.href.substring(hashIndex) : "";
+    return rel + t.search + hash;
+}
+
 function compareValues(a, b) {
     const pattern = /[^[0-9][0-9]+$/;
     if (pattern.test(a) && pattern.test(b)) {
@@ -210,10 +271,10 @@ function compareValues(a, b) {
         if (aString === bString) {
             const aInt = parseInt(a.substring(aString.length));
             const bInt = parseInt(b.substring(bString.length));
-            return aInt < bInt ? -1 : (aInt > bInt ? -1 : 0);
+            return aInt < bInt ? -1 : (aInt > bInt ? 1 : 0);
         }
     }
     return a.localeCompare(b);
 }
 
-module.exports = {Resource, URI, BlankNode, Literal, compareValues};
+module.exports = {Resource, URI, BlankNode, Literal, compareValues, relativeReference, LOCAL_NAME_PATTERN};

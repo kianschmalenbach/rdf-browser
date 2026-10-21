@@ -197,6 +197,14 @@
 
         }
 
+        .uri a:visited {
+
+        }
+
+        .postfix a:visited {
+
+        }
+
         .blankNode {
 
         }
@@ -215,90 +223,7 @@
     </script>
     <script defer id="content-script" src="../main.js"></script>
 </head>
-<body id="template"><!--TODO start all ids with # to prevent conflicts-->
-<header id="header">
-    <div>
-        <div>
-            <img alt="logo" src="../img/rdf-browser-512.png">
-            <span class="title">RDF Browser</span>
-            <span class="inputContainer"><label id="#navbarLabel"><input id="#navbar" size="80" type="url"><button
-                    id="#navButton">&#10148;</button></label></span>
-            <span id="status">loading...</span>
-        </div>
-        <div class="buffer"></div>
-        <div>
-            <span class="inputContainer">
-                <label hidden="hidden" id="#uploadMethodLabel">HTTP Method: <select id="#uploadMethod">
-                    <option value="PUT">PUT</option>
-                    <option value="POST">POST</option>
-                    <option value="DELETE">DELETE</option>
-                </select></label>
-                <label hidden="hidden" id="#uploadFormatLabel">Format: <select id="#uploadFormat">
-                    <option value="text/turtle">Turtle</option>
-                    <option value="application/ld+json">JSON-LD</option>
-                    <option value="text/n3">Notation3</option>
-                    <option value="application/n-triples">N-Triples</option>
-                    <option value="application/n-quads">N-Quads</option>
-                </select></label>
-                <label hidden="hidden" id="#uploadURILabel">URI: <input id="#uploadURI" size="50" type="url"></label>
-                <button disabled="disabled" id="#editButton">Edit document</button>
-            </span>
-        </div>
-    </div>
-</header>
-<aside id="aside">
-    <div>
-        <h2>Server Info</h2>
-        <span class="small it" id="#uri"></span>
-        <table>
-            <tr>
-                <th style="min-width: 100px;">server</th>
-                <td id="#server"></td>
-            </tr>
-            <tr>
-                <th style="min-width: 100px;">content type</th>
-                <td id="#ctype"></td>
-            </tr>
-            <tr>
-                <th style="min-width: 100px;">content length</th>
-                <td id="#clen"></td>
-            </tr>
-        </table>
-    </div>
-    <div>
-        <h2>External Link Statistics</h2>
-        <table class="horizontal">
-            <tr>
-                <th>all</th>
-                <th>HTTP</th>
-                <th>RDF</th>
-                <th>broken</th>
-            </tr>
-            <tr>
-                <td class="tdCenter" id="#links"></td>
-                <td class="tdCenter" id="#httplinks"></td>
-                <td class="tdCenter" id="#rdflinks"></td>
-                <td class="tdCenter" id="#brokenlinks"></td>
-            </tr>
-        </table>
-    </div>
-    <div>
-        <h2>Linked Data Principles Conformance Check</h2>
-        <ol id="#ldp">
-            <li id="#ldp1">Use URIs</li>
-            <li id="#ldp2">Use HTTP URIs</li>
-            <li id="#ldp3">Provide useful information</li>
-            <li id="#ldp4">Include links</li>
-        </ol>
-    </div>
-    <div class="resourceInfo">
-        <h2>Resource Info</h2>
-        <span class="small uri" id="#ref-uri"></span>
-    </div>
-    <div class="triples" id="#ref-triples">
-
-    </div>
-</aside>
+<body id="template">
 <main id="main">
     <div class="prefixes" id="prefixes">
 
@@ -307,5 +232,36 @@
 
     </div>
 </main>
+<script id="hashnav">
+    // The triples render inside a position:fixed, overflow:auto main element
+    // that scrolls independently of the window, so the browser's native jump
+    // to a #fragment into that container is unreliable. Scroll to the target
+    // id explicitly on load and whenever the fragment changes (e.g. a click on
+    // a self-reference). Keep this block free of the three characters HTML
+    // escapes (angle brackets and ampersand): the template is round-tripped
+    // through DOMParser/XMLSerializer, which would corrupt them inside script.
+    (function () {
+        function scrollToHash() {
+            var hash = location.hash;
+            if (!hash || hash === "#")
+                return;
+            var id;
+            try {
+                id = decodeURIComponent(hash.substring(1));
+            } catch (e) {
+                id = hash.substring(1);
+            }
+            var target = document.getElementById(id);
+            if (target)
+                target.scrollIntoView();
+        }
+
+        window.addEventListener("hashchange", scrollToHash);
+        document.addEventListener("DOMContentLoaded", scrollToHash);
+        // Re-run after the webfont stylesheet has loaded and reflowed layout,
+        // which would otherwise leave the initial jump a few lines off.
+        window.addEventListener("load", scrollToHash);
+    })();
+</script>
 </body>
 </html>

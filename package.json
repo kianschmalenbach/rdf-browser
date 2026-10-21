@@ -1,27 +1,35 @@
 {
   "name": "rdf-browser",
-  "version": "1.2.3",
+  "version": "2.0.0",
   "description": "A Firefox Add-on that requests RDF files and renders RDF files as Turtle documents with clickable links",
   "license": "MIT",
   "scripts": {
+    "test": "node --test",
     "build": "./script/build.sh",
-    "browserify": "browserify -s app -o build/main.js src/main.js",
-    "release": "./script/release.sh"
+    "browserify": "esbuild src/main.js --bundle --minify --outfile=build/main.js --global-name=app --platform=browser --alias:stream=stream-browserify --alias:buffer=buffer --alias:events=events --alias:util=util --alias:assert=assert --inject:src/process-inject.js",
+    "release": "./script/release.sh",
+    "postinstall": "patch-package"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/kianschmalenbach/rdf-browser.git"
   },
   "dependencies": {
-    "dot-prop": "^5.3.0",
-    "jsonld-streaming-parser": "^2.1.0",
-    "jsonld-streaming-serializer": "^1.2.0",
-    "n3": "^1.6.3",
-    "npm": "latest",
-    "rdfxml-streaming-parser": "^1.3.6"
+    "@inrupt/solid-client-authn-browser": "^5.0.0",
+    "@shexjs/parser": "^1.0.0-alpha.33",
+    "jsonld-streaming-parser": "^5.0.2",
+    "jsonld-streaming-serializer": "^4.0.0",
+    "n3": "^2.0.3",
+    "rdfxml-streaming-parser": "^3.2.0"
   },
   "devDependencies": {
-    "browserify": "^16.5.2",
-    "node-forge": "^1.3.1"
+    "assert": "^2.1.0",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.0",
+    "events": "^3.3.0",
+    "patch-package": "^8.0.1",
+    "process": "^0.11.10",
+    "stream-browserify": "^3.0.0",
+    "util": "^0.12.5"
   }
 }

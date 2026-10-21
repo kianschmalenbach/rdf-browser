@@ -133,6 +133,8 @@
                 <label><input id="trig" type="checkbox"> application/trig</label>
                 <label><input id="ttl" type="checkbox"> text/turtle</label>
                 <label><input id="n3" type="checkbox"> text/n3</label>
+                <label><input id="shex" type="checkbox"> text/shex</label>
+                <label><input id="sparql" type="checkbox"> application/sparql-query, application/sparql-update</label>
             </td>
         </tr>
         <tr>
@@ -143,19 +145,13 @@
                 <label><input id="ttlext" type="checkbox"> .ttl</label>
                 <label><input id="ntext" type="checkbox"> .nt</label>
                 <label><input id="nqext" type="checkbox"> .nq</label>
-            </td>
-        </tr>
-        <tr>
-            <td>Accept-Language Header</td>
-            <td>
-                <label><input id="acceptLanguage" type="text"></label>
+                <label><input id="shexext" type="checkbox"> .shex</label>
+                <label><input id="sparqlext" type="checkbox"> .rq, .ru</label>
             </td>
         </tr>
         <tr>
             <td>Additional Options</td>
             <td class="list">
-                <label><input id="contentScript" type="checkbox"> Use Developer Mode
-                </label>
                 <label><input id="xhr" type="checkbox"> Ignore XHR</label>
                 <label><input class="bigNumber" id="maxsize" min="0" type="number"> max. Content-Size</label>
             </td>
@@ -196,6 +192,7 @@
             <td>URI Style</td>
             <td class="list">
                 <label><input dependsOn="styleTemplate" id="uri_color" type="color"> Color</label>
+                <label><input dependsOn="styleTemplate" id="uri_visitedColor" type="color"> Visited Color</label>
                 <label><input dependsOn="styleTemplate" id="uri_fontWeight_bold" type="checkbox"> Bold</label>
                 <label><input dependsOn="styleTemplate" id="uri_fontStyle_italic" type="checkbox"> Italic</label>
                 <span>
@@ -220,6 +217,7 @@
             <td>CURIE Style</td>
             <td class="list">
                 <label><input dependsOn="styleTemplate" id="postfix_color" type="color"> Color</label>
+                <label><input dependsOn="styleTemplate" id="postfix_visitedColor" type="color"> Visited Color</label>
                 <label><input dependsOn="styleTemplate" id="postfix_fontWeight_bold" type="checkbox"> Bold</label>
                 <label><input dependsOn="styleTemplate" id="postfix_fontStyle_italic" type="checkbox"> Italic</label>
                 <span>
@@ -306,19 +304,6 @@
                 <b>Attention:</b> Only the uppermost matching entry on the list is considered, and blacklist generally
                 "beats" whitelist.
             </td>
-        </tr>
-        </tbody>
-    </table>
-    <h1 class="collapsed">Evaluation</h1>
-    <table hidden="hidden">
-        <tbody>
-        <tr>
-            <td><label for="evaluationURI">Server URI</label></td>
-            <td><input id="evaluationURI" type="text"></td>
-        </tr>
-        <tr>
-            <td><label for="startEvaluation">Start Evaluation</label></td>
-            <td><input id="startEvaluation" type="button" value="Start Evaluation"></td>
         </tr>
         </tbody>
     </table>

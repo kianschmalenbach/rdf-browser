@@ -4,7 +4,7 @@
   "author": "Kian Schmalenbach",
   "description": "Request RDF files and render RDF files as Turtle documents with clickable links",
   "homepage_url": "https://github.com/kianschmalenbach/rdf-browser",
-  "version": "1.2.3",
+  "version": "2.0.0",
   "icons": {
     "32": "build/img/rdf-browser-32.png",
     "64": "build/img/rdf-browser-64.png",
@@ -25,14 +25,6 @@
   "options_ui": {
     "page": "build/view/options.html"
   },
-  "page_action": {
-    "browser_style": true,
-    "default_icon": {
-      "32": "build/img/icon32.svg"
-    },
-    "default_title": "RDF Browser",
-    "default_popup": "build/view/popup.html"
-  },
   "browser_action": {
     "browser_style": true,
     "default_icon": {
@@ -46,8 +38,9 @@
     "webRequest",
     "webRequestBlocking",
     "<all_urls>",
+    "cookies",
     "tabs",
-    "webNavigation"
+    "identity"
   ],
   "web_accessible_resources": [
     "build/view/template.html"

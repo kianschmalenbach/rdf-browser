@@ -3,6 +3,7 @@ const interceptor = require('./app/interceptor');
 const ts = require('./bdo/triplestore');
 const utils = require('./app/utils');
 const content = require('./app/content.js');
+const auth = require('./app/auth');
 const defaultOptions = {
     json: true,
     n4: true,
@@ -11,13 +12,16 @@ const defaultOptions = {
     trig: true,
     ttl: true,
     n3: true,
+    shex: true,
+    sparql: true,
     xhr: true,
     rdfext: false,
     jsonldext: false,
     ttlext: false,
     ntext: false,
     nqext: false,
-    contentScript: false,
+    shexext: true,
+    sparqlext: true,
     maxsize: 10485760,
     allStyleTemplate: {
         none: {
@@ -34,6 +38,7 @@ const defaultOptions = {
             lineHeight: 1.1,
             color: "#000000",
             uri_color: "#2806C4",
+            uri_visitedColor: "#551A8B",
             uri_fontWeight_bold: false,
             uri_fontStyle_italic: false,
             uri_textDecoration_underline: true,
@@ -44,6 +49,7 @@ const defaultOptions = {
             prefixName_textDecoration_underline: false,
             prefixName_textDecorationColor: "#656465",
             postfix_color: "#112DD3",
+            postfix_visitedColor: "#551A8B",
             postfix_fontWeight_bold: false,
             postfix_fontStyle_italic: false,
             postfix_textDecoration_underline: true,
@@ -71,6 +77,7 @@ const defaultOptions = {
             lineHeight: 1.1,
             color: "#FFFFFF",
             uri_color: "#D7F93B",
+            uri_visitedColor: "#C39BF0",
             uri_fontWeight_bold: false,
             uri_fontStyle_italic: false,
             uri_textDecoration_underline: true,
@@ -81,6 +88,7 @@ const defaultOptions = {
             prefixName_textDecoration_underline: false,
             prefixName_textDecorationColor: "#9A9B9A",
             postfix_color: "#EED22C",
+            postfix_visitedColor: "#C39BF0",
             postfix_fontWeight_bold: false,
             postfix_fontStyle_italic: false,
             postfix_textDecoration_underline: true,
@@ -107,6 +115,7 @@ const defaultOptions = {
             lineHeight: 1.1,
             color: "#000000",
             uri_color: "#2806C4",
+            uri_visitedColor: "#551A8B",
             uri_fontWeight_bold: false,
             uri_fontStyle_italic: false,
             uri_textDecoration_underline: true,
@@ -117,6 +126,7 @@ const defaultOptions = {
             prefixName_textDecoration_underline: false,
             prefixName_textDecorationColor: "#656465",
             postfix_color: "#112DD3",
+            postfix_visitedColor: "#551A8B",
             postfix_fontWeight_bold: false,
             postfix_fontStyle_italic: false,
             postfix_textDecoration_underline: true,
@@ -138,12 +148,8 @@ const defaultOptions = {
     whitelist: "",
     quickOptions: {
         header: true,
-        response: true,
-        crawler: true,
-        pageAction: true
-    },
-    acceptLanguage: "en;q=0.9, de;q=0.8, *;q=0.5",
-    evaluationURI: "http://localhost:3000"
+        response: true
+    }
 };
 let options;
 
@@ -155,201 +161,22 @@ function initMessageListeners() {
     browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         let msg = Array.isArray(message) ? message[0] : message;
         switch (msg) {
-            case "acceptHeader":
-                sendResponse(interceptor.acceptHeader);
-                break;
             case "defaultOptions":
                 sendResponse(defaultOptions);
                 break;
-            case "evaluation":
-                const serverURI = message[1];
-                evaluateConformance(serverURI).then(() => evaluatePerformance(serverURI).then());
-                break;
-            case "listStatus":
-                sendResponse(utils.getListStatus(options, message[1], message[2]));
-                break;
-            case "requestDetails":
-                sendResponse(interceptor.getRequestDetails(message[1]));
-                break;
+            // Solid session lives in this (persistent) background page. The
+            // login screen / popup drive it via these messages.
+            case "startLogin":
+                // sender.tab.id is how the login screen supplies a tab to
+                // navigate to the IdP (the screen itself has no tab handle).
+                auth.startLogin(message[1], message[2], sender.tab.id)
+                    .then(() => sendResponse({ok: true}))
+                    .catch(e => sendResponse({ok: false, error: (e && e.message) ? e.message : String(e)}));
+                return true;
+            case "logout":
+                auth.logout().then(() => sendResponse({ok: true}));
+                return true;
         }
-    });
-}
-
-/**
- * Evaluate the performance of RDF Browser
- * @param serverURI The URI of the server providing the evaluation files
- */
-async function evaluatePerformance(serverURI) {
-    return new Promise(async function (resolve) {
-        const times = [];
-        let n = 1;
-        let i = 0;
-        let flag = false;
-        let html = true;
-
-        interceptor.setPerformanceEvaluation(true);
-        let tab = await browser.tabs.create({});
-        browser.tabs.onUpdated.addListener(listener);
-        iterate();
-
-        async function listener(tabId, changeInfo) {
-            if (tabId !== tab.id || !changeInfo.hasOwnProperty("status"))
-                return;
-
-            const time = html ? "ttlTime" : "htmlTime";
-            if (!flag && changeInfo.status === "loading" && changeInfo.hasOwnProperty("url") &&
-                (changeInfo.url.endsWith(i + ".html") || changeInfo.url.endsWith(i + ".ttl"))) {
-                if (html)
-                    times[i - 1].uri = changeInfo.url.substring(0, changeInfo.url.length - 4);
-                times[i - 1].start = -Date.now();
-                flag = true;
-            } else if (flag && changeInfo.status === "complete") {
-                const currentTime = times[i - 1].start + Date.now();
-                delete times[i - 1].start;
-                const prevTime = (n === 1) ? 0 : times[i - 1][time];
-                times[i - 1][time] = ((n - 1) * prevTime + currentTime) / n;
-                if (html) {
-                    const genTab = await browser.tabs.get(tabId);
-                    times[i - 1].triples = parseInt(genTab.title);
-                }
-                flag = false;
-                if (i >= 100 && html) {
-                    n++;
-                    i = 0;
-                }
-                if (n > 5)
-                    await finish();
-                else
-                    await iterate();
-            }
-        }
-
-        async function iterate() {
-            if (html) {
-                if (n === 1)
-                    times.push({});
-                await browser.tabs.remove(tab.id);
-                tab = await browser.tabs.create({});
-            }
-            if (html)
-                i++;
-            const uri = serverURI + "/p/" + i;
-            const htmlURI = uri + ".html";
-            const ttlURI = uri + ".ttl";
-            browser.tabs.update(tab.id, {
-                url: html ? htmlURI : ttlURI
-            });
-            html = !html;
-        }
-
-        async function finish() {
-            interceptor.setPerformanceEvaluation(false);
-            console.log(times);
-            browser.tabs.onUpdated.removeListener(listener);
-            browser.tabs.remove(tab.id);
-            await fetch(serverURI + "/p/times.json", {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': "application/json"
-                },
-                body: JSON.stringify(times)
-            });
-            resolve();
-        }
-    });
-}
-
-/**
- * Evaluate the conformance of RDF Browser
- * @param serverURI The URI of the server providing the evaluation files
- */
-async function evaluateConformance(serverURI) {
-    return new Promise(async function (resolve) {
-        const htmlFile = await fetch(serverURI + "/c/html.json");
-        const ldFile = await fetch(serverURI + "/c/ld.json");
-        const html = await htmlFile.json();
-        const lod = await ldFile.json();
-        let htmlCount = 0;
-        let done = false;
-
-        function listener(tabId, changeInfo) {
-            if (!tabStatuses.hasOwnProperty(tabId.toString()) || !changeInfo.hasOwnProperty("status"))
-                return;
-            const tabStatus = tabStatuses[tabId.toString()];
-            if (tabStatus === "loading" && changeInfo.status === "complete") {
-                delete tabStatuses[tabId.toString()];
-                browser.tabs.remove(tabId);
-                if (done && JSON.stringify(tabStatuses) === "{}") {
-                    browser.tabs.onUpdated.removeListener(listener);
-                    const data = interceptor.getConformanceData();
-                    interceptor.setConformanceEvaluation(false);
-                    uploadData(data);
-                }
-                return;
-            }
-            if (tabStatus === "initialized" && changeInfo.status === "loading" && changeInfo.hasOwnProperty("url") &&
-                changeInfo.url.startsWith("http"))
-                tabStatuses[tabId.toString()] = "loading";
-        }
-
-        async function uploadData(data) {
-            const HTMLmisses = [];
-            const TurtleMisses = [];
-            for (const number in data) {
-                const entry = data[number];
-                if (number <= htmlCount && entry.turtle !== null)
-                    HTMLmisses.push(entry.uri);
-                else if (number > htmlCount && entry.turtle === null)
-                    TurtleMisses.push(entry.uri);
-                else if (number > htmlCount && entry.turtle !== null) {
-                    await fetch(serverURI + "/c/" + (number - htmlCount).toString() + ".ttl", {
-                        method: 'PUT',
-                        headers: {
-                            'Content-Type': "application/json"
-                        },
-                        body: JSON.stringify({turtleString: entry.turtle})
-                    });
-                }
-            }
-            const misses = {
-                html: HTMLmisses,
-                turtle: TurtleMisses
-            };
-            await fetch(serverURI + "/c/" + "misses.json", {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': "application/json"
-                },
-                body: JSON.stringify(misses)
-            });
-            resolve();
-        }
-
-        const tabStatuses = {};
-        browser.tabs.onUpdated.addListener(listener);
-        interceptor.setConformanceEvaluation(true);
-
-        async function handleURI(uri, timeout) {
-            uri = uri.replace('bp.blogspot', 'blogspot'); //workaround for bp.blogspot.com
-            const tab = await browser.tabs.create({});
-            tabStatuses[tab.id] = "initialized";
-            browser.tabs.update(tab.id, {
-                url: uri
-            });
-            await new Promise((resolve => {
-                setTimeout(resolve, timeout);
-            }));
-        }
-
-        for (const entry in html) {
-            htmlCount++;
-            await handleURI(html[entry], 600);
-        }
-
-        for (const entry in lod)
-            await handleURI(lod[entry].uri, 600);
-
-        done = true;
     });
 }
 
@@ -360,6 +187,21 @@ async function evaluateConformance(serverURI) {
 if (document.body.id === "template") {
     document.body.onloaddone = content.init().then();
 } else {
+    // Session-only Solid login: clear any persisted auth state on background
+    // start-up (once per browser session, since this is a persistent background
+    // page) so a browser restart effectively logs the user out. localStorage is
+    // shared across all moz-extension pages, so this also affects template pages.
+    try {
+        for (const key of Object.keys(localStorage)) {
+            if (key.toLowerCase().includes("solid") || key.toLowerCase().includes("oidc"))
+                localStorage.removeItem(key);
+        }
+    } catch (ignored) {
+    }
+    // Clear the WebID status marker on background start-up. The session itself
+    // lives in this page's memory and is gone with the restart anyway (session
+    // only), so navigating to a protected resource will prompt a fresh login.
+    browser.storage.local.remove("solidWebId");
     ts.fetchDynamicContents().then(() => {
     });
     browser.storage.onChanged.addListener(() => {
